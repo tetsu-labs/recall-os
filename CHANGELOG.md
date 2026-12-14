@@ -6,3 +6,7 @@
 
 ## v0.1
 - カード管理、CSV/TSV、簡易復習、ローカル保存、JSONバックアップ。
+
+## v0.3
+- Versioned JSON backups, exact restore, validation, previous snapshot and rollback on failed saves.
+- Node regression tests and GitHub Actions added; execution result pending.
