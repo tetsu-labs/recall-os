@@ -39,7 +39,7 @@ def import_package(source, output):
                     skipped += 1
                     continue
                 front, back = note.fields
-                front, back = (re.sub(r"<br\\s*/?>", "\\n", x, flags=re.I) for x in (front, back))
+                front, back = (re.sub(r"<br\s*/?>", "\n", x, flags=re.I) for x in (front, back))
                 if re.search(r"<[^>]*>|\[sound:|\{\{c\d+::", front + back, re.I):
                     skipped += 1
                     continue
