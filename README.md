@@ -15,3 +15,7 @@ Python 3.12: `python -m pip install -r requirements-apkg.txt`
 - Export: save Recall OS JSON backup, then `python tools/apkg.py export recall-backup.json deck.apkg`.
 
 Only simple two-field single-template text cards are supported; line breaks and HTML entities are decoded. Other HTML, sound, cloze and multi-template cards are skipped and counted. Custom template semantics are not preserved. Scheduling, media and review history are not transferred. The bridge uses a temporary Anki collection and never opens the user profile. Use trusted packages only. Existing output files are not overwritten. Python CLI only; browser APKG UI not implemented. CI result must be checked before relying on the converter.
+
+## v0.4 browser APKG bridge
+
+Install dependencies with `python -m pip install -r requirements-apkg.txt`, then run `python server.py` and open `http://127.0.0.1:8765/`. Select an APKG in the new APKG section, then import or export. The service listens only on loopback and checks Host, Origin and a per-process token. Do not expose it publicly. Use trusted packages only. Browser storage differs between file URLs and HTTP origins: export a JSON backup from the old app and import it into the new origin before use. Keep the same port. Only basic text cards are supported; no scheduling, media or full template transfer. HTTP integration tests are included; real browser UI testing remains outstanding.
