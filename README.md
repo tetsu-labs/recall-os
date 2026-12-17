@@ -23,3 +23,6 @@ Install dependencies with `python -m pip install -r requirements-apkg.txt`, then
 ## v0.5 iPhone PWA (experimental)
 
 Build with Node 24: `npm install`, then `npm run build`. Serve index.html, scheduler.js, sw.js, manifest.webmanifest and icon.svg together over HTTPS. The PWA build workflow provides these files as an artifact. Open the HTTPS URL in Safari and use Share → Add to Home Screen. Verify airplane-mode startup after the cache is ready. No public hosting has been configured. Export JSON before changing origins; iOS may evict browser storage. Existing cards retain their old due date until reviewed, at which point FSRS starts with a new memory state (historical parameters cannot be reconstructed). The old localStorage backend remains; IndexedDB and physical iPhone testing are pending. APKG conversion still requires the local Python bridge; use JSON/TSV on static hosting.
+
+## v0.6 recovery mirror
+IndexedDB stores an asynchronous recovery snapshot alongside the existing localStorage commit journal. Divergent snapshots require explicit restore or overwrite confirmation. This is not full IndexedDB migration, and both stores may be evicted by iOS. Keep external JSON backups. Physical iPhone testing is pending.
