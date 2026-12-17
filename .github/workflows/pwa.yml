@@ -15,7 +15,7 @@ jobs:
       - run: node --test tests/*.test.mjs
       - run: |
           mkdir dist
-          cp index.html scheduler.js manifest.webmanifest icon.svg sw.js dist/
+          cp index.html scheduler.js manifest.webmanifest icon.svg sw.js storage.js dist/
           cp node_modules/ts-fsrs/LICENSE dist/TS-FSRS-LICENSE
       - uses: actions/upload-artifact@v4
         with:
