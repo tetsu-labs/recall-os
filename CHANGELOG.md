@@ -14,3 +14,9 @@
 ## v0.4
 - Added local HTTP bridge and browser APKG import/export with duplicate exclusion, confirmation, origin checks and token protection.
 - Added HTTP integration tests. No media or scheduling transfer yet.
+
+## v0.9
+- Deck-first, mobile-friendly navigation: deck list, review, search, add/edit and settings/analysis.
+- Per-deck new and due-review counts, tappable study cards, review rating buttons and direct card editing.
+- Existing IndexedDB data, scheduling, ZIP/APKG imports and backup controls remain in the same origin/schema. Refresh the app after the service worker update.
+- Added a DOM/IndexedDB regression test for navigation, create/edit/review and reload. Physical iPhone testing is still pending.
