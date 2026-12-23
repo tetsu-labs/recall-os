@@ -41,5 +41,5 @@ test('bad or unsupported ZIP rejects',async()=>{
 });
 test('bounded expansion',()=>{
   const compressed=new Uint8Array(zstdCompressSync(strToU8('test')));
-  assert.throws(()=>zstdDatabase(compressed,{bytes:LIMIT-1}),/32MiB/);
+  assert.throws(()=>zstdDatabase(compressed,{bytes:LIMIT-1}),/64MiB/);
 });
