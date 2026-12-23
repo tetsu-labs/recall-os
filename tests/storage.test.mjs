@@ -1,0 +1,25 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import 'fake-indexeddb/auto';
+import '../storage.js';
+const store=globalThis.recallStorage;
+test('migration, 50k cards, single-card updates, stale revision and undo',async()=>{
+ const legacy=await new Promise((resolve,reject)=>{
+  const req=indexedDB.open('recall-os-storage',1);
+  req.onupgradeneeded=()=>req.result.createObjectStore('snapshots');
+  req.onsuccess=()=>{const db=req.result,tx=db.transaction('snapshots','readwrite');tx.objectStore('snapshots').put({raw:'[]'},'latest');tx.oncomplete=()=>{db.close();resolve(true)};tx.onabort=()=>reject(tx.error)};
+ });
+ assert.ok(legacy);
+ let state=await store.load();assert.equal(state.revision,0);assert.equal(state.legacy.raw,'[]');
+ const cards=Array.from({length:50000},(_,i)=>({id:String(i),front:'問題'+i,back:'解答'.repeat(40),deck:'large',reviews:0}));
+ let result=await store.commit(0,cards,[]);assert.equal(result.revision,1);
+ state=await store.load();assert.equal(state.cards.length,50000);
+ const changed={...cards[0],reviews:1};result=await store.commit(1,[changed],[]);
+ assert.equal(result.undo.restore.length,1);assert.equal(result.undo.restore[0].reviews,0);
+ await assert.rejects(store.commit(1,[{...changed,reviews:2}],[]),/別の画面/);
+ state=await store.load();assert.equal(state.cards.find(c=>c.id==='0').reviews,1);assert.equal(state.cards.length,50000);
+ result=await store.commit(2,result.undo.restore,result.undo.remove);
+ assert.equal(result.revision,3);state=await store.load();assert.equal(state.cards.find(c=>c.id==='0').reviews,0);
+ await store.commit(3,[],['1']);state=await store.load();assert.equal(state.cards.length,49999);assert.equal(state.undo.restore[0].id,'1');
+ assert.equal(state.legacy.raw,'[]');
+});
