@@ -20,3 +20,9 @@
 - Per-deck new and due-review counts, tappable study cards, review rating buttons and direct card editing.
 - Existing IndexedDB data, scheduling, ZIP/APKG imports and backup controls remain in the same origin/schema. Refresh the app after the service worker update.
 - Added a DOM/IndexedDB regression test for navigation, create/edit/review and reload. Physical iPhone testing is still pending.
+
+## v0.9.1
+- Fixed ZIP imports containing explicitly marked non-import audit records and summary JSON files. These are excluded rather than parsed as cards.
+- HTML-enabled Anki TSV fields are converted to safe plain text (line breaks and basic entities); unsupported media/complex fields are counted as skipped.
+- Import progress, failure and completion counts now appear directly beside the import controls. Re-import continues to skip duplicates.
+- Added regression coverage for mixed study ZIPs, non-backup JSON rejection and transactional re-import.

@@ -40,3 +40,23 @@ test('deck-first tabs, card creation, filtered study, reveal/rate, edit, reload 
  assert.equal(state.cards[0].back,'Updated');assert.equal(state.cards[0].reviews,1);
  }finally{dom.window.close()}
 });
+
+test('study ZIP ignores marked audit records, imports HTML text safely and displays visible status',async()=>{
+ const {zipSync,strToU8}=await import('fflate');
+ const {readArchive}=await import('../archive-core.mjs');
+ const db=new IDBFactory(),dom=await open(db),w=dom.window;
+ try{
+ w.recallReadArchive=(name,data,progress)=>readArchive(name,new Uint8Array(data),()=>{throw Error('Unexpected database')},progress);
+ const bytes=zipSync({'01_暗記デッキ/a.tsv':strToU8('#separator:tab\n#html:true\n#tags column:3\nQuestion\tA<br>B &amp; C\ttest\nImage\t<img src="synthetic.png">\ttest\n'),'03_要確認・統合記録/集計.json':strToU8('{"total":1}'),'03_要確認・統合記録/前版_統合記録.csv':strToU8('audit,not a card')});
+ click(w,'[data-tab=more]');
+ Object.defineProperty(id(w,'file'),'files',{configurable:true,value:[{name:'study.zip',size:bytes.length,arrayBuffer:async()=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)}]});
+ click(w,'#fileImport');await wait(()=>!id(w,'fileImport').disabled);
+ const state=await w.recallStorage.load();assert.equal(state.cards.length,1);assert.equal(state.cards[0].back,'A\nB & C');assert.match(id(w,'importStatus').textContent,/取り込み完了.*1 枚追加.*1 枚対象外.*2 記録ファイル除外/);
+ click(w,'#fileImport');await wait(()=>!id(w,'fileImport').disabled);assert.equal((await w.recallStorage.load()).cards.length,1);assert.match(id(w,'importStatus').textContent,/1 枚重複/);
+ // Invalid JSON that is not a marked audit record remains a hard failure.
+ const bad=zipSync({'bad.json':strToU8('{"not":"backup"}'),'new.tsv':strToU8('Q2\tA2')});
+ Object.defineProperty(id(w,'file'),'files',{configurable:true,value:[{name:'bad.zip',size:bad.length,arrayBuffer:async()=>bad.buffer.slice(bad.byteOffset,bad.byteOffset+bad.byteLength)}]});
+ click(w,'#fileImport');await wait(()=>!id(w,'fileImport').disabled);
+ assert.match(id(w,'importStatus').textContent,/取り込み失敗/);assert.equal((await w.recallStorage.load()).cards.length,1);
+ }finally{dom.window.close()}
+});
