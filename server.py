@@ -38,6 +38,14 @@ class Handler(BaseHTTPRequestHandler):
             page = (ROOT / "index.html").read_text(encoding="utf-8")
             page = page.replace("</script></html>", "</script><script>window.recallBridgeToken=" + json.dumps(TOKEN) + ";</script></html>")
             return self.send_data(200, page.encode(), "text/html; charset=utf-8")
+        assets = {"/storage.js": "text/javascript", "/scheduler.js": "text/javascript",
+                  "/archive.js": "text/javascript", "/sql-wasm.js": "text/javascript",
+                  "/sql-wasm.wasm": "application/wasm", "/manifest.webmanifest": "application/manifest+json",
+                  "/icon.svg": "image/svg+xml", "/sw.js": "text/javascript"}
+        if self.path in assets:
+            path = ROOT / self.path[1:]
+            if path.is_file():
+                return self.send_data(200, path.read_bytes(), assets[self.path])
         self.json_reply(404, {"error": "Not found"})
 
     def do_POST(self):
