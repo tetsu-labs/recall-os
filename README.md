@@ -39,3 +39,6 @@ Build with Node 24 using npm install and npm run build, or download the recall-o
 
 ## v0.9 mobile navigation
 The app opens on the deck list. Tap a deck to review it; counts distinguish unreviewed cards and previously reviewed cards due now. The bottom navigation links to review, search, add/edit, and additional settings. ZIP/APKG import, JSON backups, analytics, and offline setup are under その他. Existing stored cards and review history remain in the same database; export a backup before relying on browser storage. The interface is inspired by the workflows described in the AnkiMobile deck-list and study-screen documentation; it is an independent app, not AnkiMobile.
+
+## v0.9.1 ZIP import
+ZIP archives may contain deck files plus explicitly marked non-import audit records. Folders named like `03_要確認・統合記録`, paths marked `非インポート` and `集計.json`/ `前版_集計.json` are excluded and counted; other invalid RecallOS backup JSON still aborts the import without modifying existing cards. HTML-enabled Anki text fields retain supported line breaks and entities as plain text. Cards with unsupported media or complex markup are skipped and counted. See the result beside the import button, and open the deck list to review the new cards.

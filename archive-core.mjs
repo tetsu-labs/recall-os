@@ -7,6 +7,8 @@ const decoder = new TextDecoder('utf-8', {fatal:true});
 const text = b => decoder.decode(b);
 const supported = /\.(apkg|colpkg|zip|csv|tsv|txt|json)$/i;
 const hidden = name => name.split('/').some(p => p.startsWith('.') || p === '__MACOSX');
+// Explicitly marked non-import records in the generated study bundle are metadata, not cards.
+const nonImportRecord = name => name.split('/').some(p => /^\d+_要確認・統合記録$/.test(p) || /非インポート/.test(p)) || /(?:^|\/)(?:前版_)?集計\.json$/i.test(name);
 
 function extract(bytes, select, budget) {
   const seen = new Set();
@@ -137,7 +139,7 @@ export async function readArchive(name, bytes, openDB, progress=()=>{}) {
       try {const result=packageCards(db);for(const card of result.cards)out.cards.push(card);out.skipped+=result.skipped;out.files++;}
       finally {db.close();}
     } else if (/\.zip$/i.test(name)) {
-      const files=extract(bytes,n=>!hidden(n)&&supported.test(n)&&!n.endsWith('/'),budget);
+      const files=extract(bytes,n=>{if(hidden(n)||!supported.test(n)||n.endsWith('/'))return false;if(nonImportRecord(n)){out.ignored++;return false}return true},budget);
       for (const [path,data] of Object.entries(files)) await visit(path,data,depth+1);
       if (!Object.keys(files).length) throw Error(name+'：対応ファイルがありません');
     } else if (supported.test(name)) {

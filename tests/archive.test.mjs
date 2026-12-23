@@ -43,3 +43,9 @@ test('bounded expansion',()=>{
   const compressed=new Uint8Array(zstdCompressSync(strToU8('test')));
   assert.throws(()=>zstdDatabase(compressed,{bytes:LIMIT-1}),/64MiB/);
 });
+
+test('explicit non-import audit records in study bundle are ignored, not treated as decks',async()=>{
+ const b=zipSync({'01_暗記デッキ/a.tsv':strToU8('Q\tA'),'02_補助教材/b.tsv':strToU8('R\tB'),'03_要確認・統合記録/前版_集計.json':strToU8('{"summary":1}'),'03_要確認・統合記録/要確認_非インポート.csv':strToU8('record,not a card'),'03_要確認・統合記録/前版_統合記録.csv':strToU8('record,not a card')});
+ const r=await readArchive('study.zip',b,open);assert.equal(r.files,2);assert.equal(r.ignored,3);
+ assert.deepEqual(r.texts.map(x=>x.name),['01_暗記デッキ/a.tsv','02_補助教材/b.tsv']);
+});
