@@ -1,7 +1,7 @@
 {
   "name": "recall-os",
   "private": true,
-  "version": "0.7.0",
+  "version": "0.8.0",
   "scripts": {
     "build": "esbuild scheduler-entry.js --bundle --platform=browser --format=iife --outfile=scheduler.js && esbuild archive-entry.js --bundle --platform=browser --format=iife --outfile=archive.js && node -e \"for(const f of ['sql-wasm.js','sql-wasm.wasm'])require('node:fs').copyFileSync('node_modules/sql.js/dist/'+f,f)\"",
     "test": "node --test tests/*.test.mjs"
@@ -13,6 +13,7 @@
     "sql.js": "1.13.0"
   },
   "devDependencies": {
-    "esbuild": "0.25.12"
+    "esbuild": "0.25.12",
+    "fake-indexeddb": "6.2.4"
   }
 }
