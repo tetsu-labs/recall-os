@@ -1,8 +1,8 @@
 import { unzipSync } from 'fflate';
 import { Decompress } from 'fzstd';
 
-export const LIMIT = 32 * 1024 * 1024;
-const MAX_CARDS = 20000, MAX_ENTRIES = 4000;
+export const LIMIT = 64 * 1024 * 1024;
+const MAX_CARDS = 50000, MAX_ENTRIES = 10000;
 const decoder = new TextDecoder('utf-8', {fatal:true});
 const text = b => decoder.decode(b);
 const supported = /\.(apkg|colpkg|zip|csv|tsv|txt|json)$/i;
@@ -10,7 +10,7 @@ const hidden = name => name.split('/').some(p => p.startsWith('.') || p === '__M
 
 function extract(bytes, select, budget) {
   const seen = new Set();
-  if (bytes.length > LIMIT) throw Error('ファイルは32MiBまで');
+  if (bytes.length > LIMIT) throw Error('ファイルは64MiBまで');
   return unzipSync(bytes, {filter(file) {
     const name = file.name;
     if (++budget.entries > MAX_ENTRIES) throw Error('ZIP内のファイル数が上限を超えています');
@@ -18,7 +18,7 @@ function extract(bytes, select, budget) {
     seen.add(name);
     if (name.includes('\\') || name.startsWith('/') || name.split('/').includes('..') || name.includes('\0')) throw Error('不正なZIPパス');
     if (!select(name)) return false;
-    if (!Number.isSafeInteger(file.originalSize) || file.originalSize < 0 || (budget.bytes += file.originalSize) > LIMIT) throw Error('展開サイズが32MiBを超えています');
+    if (!Number.isSafeInteger(file.originalSize) || file.originalSize < 0 || (budget.bytes += file.originalSize) > LIMIT) throw Error('展開サイズが64MiBを超えています');
     return true;
   }});
 }
@@ -32,7 +32,7 @@ export function zstdDatabase(bytes, budget) {
   let p = 5;
   if (!single) {
     const w = bytes[p++], base = 2 ** (10 + (w >> 3));
-    if (base + base / 8 * (w & 7) > LIMIT) throw Error('Zstandardのウィンドウが大きすぎます');
+    if (base + base / 8 * (w & 7) > 32 * 1024 * 1024) throw Error('Zstandardのウィンドウが大きすぎます');
   }
   const dictSize = [0,1,2,4][f & 3];
   if (dictSize) throw Error('辞書付きZstandardは未対応');
@@ -41,7 +41,7 @@ export function zstdDatabase(bytes, budget) {
   let declared = 0;
   for (let i = 0; i < n; i++) declared += bytes[p+i] * 256 ** i;
   if (n === 2) declared += 256;
-  if (declared > LIMIT - budget.bytes) throw Error('展開サイズが32MiBを超えています');
+  if (declared > LIMIT - budget.bytes) throw Error('展開サイズが64MiBを超えています');
   p += n;
   let last = false;
   while (!last) {
@@ -58,7 +58,7 @@ export function zstdDatabase(bytes, budget) {
   const chunks = [];
   const stream = new Decompress(chunk => {
     length += chunk.length;
-    if (length + budget.bytes > LIMIT) throw Error('展開サイズが32MiBを超えています');
+    if (length + budget.bytes > LIMIT) throw Error('展開サイズが64MiBを超えています');
     chunks.push(chunk.slice());
   });
   stream.push(bytes, true);
@@ -103,9 +103,9 @@ function packageCards(db) {
     for (const model of Object.values(JSON.parse(m))) if(model.type===0) models.set(Number(model.id),{fields:model.flds?.length,templates:model.tmpls?.length});
   }
   const count = rows(db,'SELECT count(*) FROM cards')[0][0];
-  if (count > MAX_CARDS) throw Error('カードは一度に2万枚まで');
+  if (count > MAX_CARDS) throw Error('カードは一度に5万枚まで');
   const out = []; let skipped = 0;
-  const stmt = db.prepare('SELECT c.ord,c.did,c.odid,n.mid,n.flds,n.tags,n.guid FROM cards c JOIN notes n ON c.nid=n.id ORDER BY c.id LIMIT 20001');
+  const stmt = db.prepare('SELECT c.ord,c.did,c.odid,n.mid,n.flds,n.tags,n.guid FROM cards c JOIN notes n ON c.nid=n.id ORDER BY c.id LIMIT 50001');
   try {
     while(stmt.step()) {
       const [ord,did,odid,mid,flds,tags,guid] = stmt.get();
@@ -134,7 +134,7 @@ export async function readArchive(name, bytes, openDB, progress=()=>{}) {
       else data=entries['collection.anki21'] || entries['collection.anki2'];
       if(!data || text(data.subarray(0,16))!=='SQLite format 3\0') throw Error(name+'：Ankiデータベースがありません');
       const db=await openDB(data);
-      try {const result=packageCards(db);out.cards.push(...result.cards);out.skipped+=result.skipped;out.files++;}
+      try {const result=packageCards(db);for(const card of result.cards)out.cards.push(card);out.skipped+=result.skipped;out.files++;}
       finally {db.close();}
     } else if (/\.zip$/i.test(name)) {
       const files=extract(bytes,n=>!hidden(n)&&supported.test(n)&&!n.endsWith('/'),budget);
@@ -143,7 +143,7 @@ export async function readArchive(name, bytes, openDB, progress=()=>{}) {
     } else if (supported.test(name)) {
       out.texts.push({name,text:text(bytes).replace(/^\uFEFF/,'')});out.files++;
     } else out.ignored++;
-    if(out.cards.length>MAX_CARDS) throw Error('カードは一度に2万枚まで');
+    if(out.cards.length>MAX_CARDS) throw Error('カードは一度に5万枚まで');
   }
   await visit(name,bytes,0);
   if(!out.files) throw Error('対応ファイルがありません');
