@@ -25,7 +25,14 @@ async function load(){
   tx.onabort=()=>reject(tx.error||Error('読み込み失敗'));
  })}finally{db.close()}
 }
-async function commit(expected,upserts,deletes,syncMeta){
+async function readRestoreBackup(){
+ const db=await open();
+ try{return await new Promise((resolve,reject)=>{
+  const tx=db.transaction(META,'readonly'),req=tx.objectStore(META).get('restore-backup');
+  tx.oncomplete=()=>resolve(req.result||null);tx.onabort=()=>reject(tx.error||Error('バックアップ読み込み失敗'));
+ })}finally{db.close()}
+}
+async function commit(expected,upserts,deletes,syncMeta,options={}){
  const db=await open();
  try{return await new Promise((resolve,reject)=>{
   const tx=db.transaction([CARDS,META],'readwrite'),cs=tx.objectStore(CARDS),ms=tx.objectStore(META);
@@ -39,7 +46,7 @@ async function commit(expected,upserts,deletes,syncMeta){
     const changes=new Map(upserts.map(c=>[c.id,c]));
     for(const id of deletes)changes.set(id,null);
     let remaining=changes.size;
-    function finish(){finalUndo=syncMeta===undefined?{restore,remove}:(changes.size?null:(req.result?.undo||null));ms.put({revision,undo:finalUndo},'state');if(syncMeta!==undefined)ms.put(syncMeta,'sync')}
+    function finish(){finalUndo=syncMeta===undefined||options.local? (changes.size?{restore,remove}:(req.result?.undo||null)):(changes.size?null:(req.result?.undo||null));ms.put({revision,undo:finalUndo},'state');if(syncMeta!==undefined)ms.put(syncMeta,'sync');if(options.restoreBackup)ms.put(options.restoreBackup,'restore-backup')}
     if(!remaining){finish();return}
     for(const [id,card] of changes){
      const get=cs.get(id);
@@ -54,5 +61,5 @@ async function commit(expected,upserts,deletes,syncMeta){
   };
  })}finally{db.close()}
 }
-root.recallStorage={load,commit};
+root.recallStorage={load,commit,readRestoreBackup};
 })(globalThis);

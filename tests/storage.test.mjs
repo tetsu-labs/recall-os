@@ -33,3 +33,12 @@ test('sync metadata and incoming cards commit atomically; metadata-only keeps pr
  await store.commit(state.revision,[{id:'remote',front:'Q'}],[],{...meta,cursor:2});
  state=await store.load();assert.equal(state.sync.cursor,2);assert.ok(state.cards.find(c=>c.id==='remote'));assert.equal(state.undo,null);
 });
+
+test('restore snapshot, cards and pause metadata are one atomic transaction',async()=>{
+ const state=await store.load(),snapshot={format:'recall-os',version:1,cards:state.cards},meta={...state.sync,syncPaused:true};
+ await assert.rejects(store.commit(state.revision-1,[],[],meta,{local:true,restoreBackup:snapshot}),/別の画面/);
+ assert.equal(await store.readRestoreBackup(),null);
+ await store.commit(state.revision,[],[],meta,{local:true,restoreBackup:snapshot});
+ assert.equal((await store.load()).sync.syncPaused,true);
+ assert.equal((await store.readRestoreBackup()).cards.length,state.cards.length);
+});

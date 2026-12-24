@@ -14,7 +14,8 @@ async function hashes(entries){
  for(let i=0;i<entries.length;i+=128)await Promise.all(entries.slice(i,i+128).map(async ([id,c])=>result.set(id,await fingerprint(c))));
  return result;
 }
-export async function planSync(cards,baseline,remoteRows,policy='stop'){
+export async function planSync(cards,baseline,remoteRows,policy='stop',pendingDeletes=[]){
+ const intents=new Set(pendingDeletes);
  const local=new Map(cards.map(c=>[c.id,c])),base=new Map(baseline.map(([id,version,hash])=>[id,{version,hash}]));
  const remote=new Map();
  for(const row of remoteRows){
@@ -27,6 +28,13 @@ export async function planSync(cards,baseline,remoteRows,policy='stop'){
  for(const id of new Set([...local.keys(),...base.keys(),...remote.keys()])){
   const b=base.get(id)||{version:0,hash:null},r=remote.get(id),rv=r?.version??b.version;
   const l=lh.get(id)??null,h=r?rh.get(id):b.hash;
+  // A missing card is not a deletion request. Recover from the actual
+  // remote card, including unchanged cards fetched by a full pull.
+  if(!local.has(id)&&!intents.has(id)){
+   if(h!==null){if(!r||r.card===null)throw Error('端末にないカードの再取得が必要です');upserts.push(r.card)}
+   if(rv>0)next.set(id,{version:rv,hash:h});
+   continue;
+  }
   const lc=l!==b.hash,rc=h!==b.hash;
   let choose=lc?'local':'cloud';
   if(lc&&rc&&l!==h){conflicts.push(id);if(policy==='stop')continue;choose=policy;}

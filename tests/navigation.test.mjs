@@ -106,3 +106,46 @@ test('Anki reimport updates untouched cards, not previously reviewed cards, and 
  }finally{reopened.window.close()}
  }finally{dom.window.close()}
 });
+
+test('safe JSON restore preserves existing history, creates durable snapshot and pauses sync until explicit approval',async()=>{
+ const db=new IDBFactory();let dom=await open(db),w=dom.window;
+ const old={id:'a',deck:'D',front:'Q',back:'A',tags:'',due:123,interval:1,reviews:5,lapses:1};
+ const add={...old,id:'b',front:'New question',reviews:0,lapses:0};
+ const meta={project:'https://test.supabase.co',user:'test',cursor:1,baseline:[]};
+ try{
+ const initial=await w.recallStorage.load();await w.recallStorage.commit(initial.revision,[old],[],meta);
+ dom.window.close();dom=await open(db);w=dom.window;
+ const setFile=cards=>Object.defineProperty(id(w,'file'),'files',{configurable:true,value:[{name:'restore.json',size:500,text:async()=>JSON.stringify({format:'recall-os',version:1,cards})}]});
+ setFile([{...old,reviews:0,lapses:0},add]);
+ await w.restoreBackup();
+ let state=await w.recallStorage.load();assert.equal(state.cards.length,2);assert.equal(state.cards.find(c=>c.id==='a').reviews,5);assert.equal(state.sync.syncPaused,true);
+ assert.deepEqual((await w.recallStorage.readRestoreBackup()).cards,[old]);assert.match(id(w,'restoreStatus').textContent,/1 枚追加.*削除なし/);
+ // Exact restore blocked even with offline/logged-out sync settings.
+ setFile([add]);await w.restoreBackup(true);assert.match(id(w,'restoreStatus').textContent,/完全復元できません/);assert.equal((await w.recallStorage.load()).cards.length,2);
+ // Reopen, verify pause and saved snapshot, then explicitly resume via the UI.
+ dom.window.close();dom=await open(db);w=dom.window;assert.equal((await w.recallStorage.load()).sync.syncPaused,true);
+ assert.deepEqual((await w.recallStorage.readRestoreBackup()).cards,[old]);
+ w.eval("cloudConfig={url:'https://test.supabase.co'};cloudUser={id:'test'};cloudClient={auth:{getUser:async()=>({data:{user:{id:'test'}}})}}");
+ let calls=0;w.recallCloud={synchronize:async(_c,_cards,meta)=>{calls++;return {upserts:[],deletes:[],uploaded:0,meta}}};
+ await w.runCloud();assert.equal(calls,0);
+ w.confirm=()=>false;await w.manualCloud();assert.equal(calls,0);
+ w.confirm=()=>true;await w.manualCloud();assert.equal(calls,1);
+ assert.equal((await w.recallStorage.load()).sync.syncPaused,false);
+ // Card removal through actual Search control creates durable explicit intent.
+ click(w,'[data-tab=browse]');id(w,'search').value='New question';id(w,'search').dispatchEvent(new w.Event('input'));
+ [...id(w,'items').querySelectorAll('button')].find(b=>b.textContent==='削除').click();await wait(()=>!id(w,'app').inert);
+ state=await w.recallStorage.load();assert.deepEqual(state.sync.pendingDeletes,['b']);assert.equal(state.cards.length,1);
+ dom.window.close();dom=await open(db);w=dom.window;assert.deepEqual((await w.recallStorage.load()).sync.pendingDeletes,['b']);
+ }finally{dom.window.close()}
+});
+test('local exact restore creates snapshot and replaces only after approval',async()=>{
+ const db=new IDBFactory();let dom=await open(db),w=dom.window;
+ const old={id:'a',deck:'D',front:'Q',back:'A',tags:'',due:123,interval:1,reviews:5,lapses:1};
+ try{
+ const initial=await w.recallStorage.load();await w.recallStorage.commit(initial.revision,[old],[]);
+ dom.window.close();dom=await open(db);w=dom.window;
+ Object.defineProperty(id(w,'file'),'files',{configurable:true,value:[{name:'restore.json',size:100,text:async()=>JSON.stringify([])}]});
+ w.confirm=()=>false;await w.restoreBackup(true);assert.equal((await w.recallStorage.load()).cards.length,1);assert.equal(await w.recallStorage.readRestoreBackup(),null);
+ w.confirm=()=>true;await w.restoreBackup(true);assert.equal((await w.recallStorage.load()).cards.length,0);assert.deepEqual((await w.recallStorage.readRestoreBackup()).cards,[old]);
+ }finally{dom.window.close()}
+});
