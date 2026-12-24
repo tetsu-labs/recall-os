@@ -15,11 +15,17 @@ jobs:
       - run: node --test tests/*.test.mjs
       - run: |
           mkdir dist
-          cp index.html scheduler.js manifest.webmanifest icon.svg sw.js storage.js archive.js sql-wasm.js sql-wasm.wasm dist/
+          cp index.html scheduler.js manifest.webmanifest icon.svg sw.js storage.js archive.js sync.js sql-wasm.js sql-wasm.wasm dist/
           cp node_modules/ts-fsrs/LICENSE dist/TS-FSRS-LICENSE
           cp node_modules/fflate/LICENSE dist/FFLATE-LICENSE
           cp node_modules/fzstd/LICENSE dist/FZSTD-LICENSE
           cp node_modules/sql.js/LICENSE dist/SQL-JS-LICENSE
+          mkdir -p dist/licenses
+          for d in node_modules/@supabase/* node_modules/iceberg-js node_modules/tslib; do
+            for f in "$d"/LICENSE* "$d"/CopyrightNotice.txt; do
+              if [ -f "$f" ]; then cp "$f" "dist/licenses/$(basename "$d")-$(basename "$f")"; fi
+            done
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: recall-os-pwa
