@@ -23,3 +23,13 @@ test('migration, 50k cards, single-card updates, stale revision and undo',async(
  await store.commit(3,[],['1']);state=await store.load();assert.equal(state.cards.length,49999);assert.equal(state.undo.restore[0].id,'1');
  assert.equal(state.legacy.raw,'[]');
 });
+
+test('sync metadata and incoming cards commit atomically; metadata-only keeps prior undo',async()=>{
+ let state=await store.load();const meta={project:'https://test.supabase.co',user:'user',cursor:1,baseline:[]};
+ const a=await store.commit(state.revision,[],[],meta);assert.deepEqual(a.undo,state.undo);
+ state=await store.load();assert.deepEqual(state.sync,meta);
+ await assert.rejects(store.commit(state.revision-1,[{id:'remote'}],[],{...meta,cursor:2}),/別の画面/);
+ assert.equal((await store.load()).sync.cursor,1);
+ await store.commit(state.revision,[{id:'remote',front:'Q'}],[],{...meta,cursor:2});
+ state=await store.load();assert.equal(state.sync.cursor,2);assert.ok(state.cards.find(c=>c.id==='remote'));assert.equal(state.undo,null);
+});
