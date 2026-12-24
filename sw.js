@@ -1,4 +1,4 @@
-const CACHE='recall-shell-v6';
+const CACHE='recall-shell-v7';
 const ROOT=new URL('./',self.location.href).href;
 const SHELL=['./','./index.html','./manifest.webmanifest','./icon.svg','./scheduler.js','./storage.js','./archive.js','./sql-wasm.js','./sql-wasm.wasm'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL))));
