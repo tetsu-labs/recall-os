@@ -1,3 +1,4 @@
+import {migrateAnki} from './anki-history.mjs';
 import { unzipSync } from 'fflate';
 import { Decompress } from 'fzstd';
 
@@ -88,7 +89,7 @@ function simpleField(s) {
 function rows(db, sql) { return db.exec(sql)[0]?.values ?? []; }
 function normalDeck(name) { return String(name).replaceAll('\x1f','::'); }
 
-function packageCards(db) {
+function packageCards(db, importSchedule) {
   // Never query views supplied by an imported package.
   db.run('PRAGMA trusted_schema=OFF; PRAGMA query_only=ON;');
   const tables = new Set(rows(db,"SELECT name FROM sqlite_master WHERE type='table'").map(r=>r[0]));
@@ -107,22 +108,39 @@ function packageCards(db) {
   const count = rows(db,'SELECT count(*) FROM cards')[0][0];
   if (count > MAX_CARDS) throw Error('カードは一度に5万枚まで');
   const out = []; let skipped = 0;
-  const stmt = db.prepare('SELECT c.ord,c.did,c.odid,n.mid,n.flds,n.tags,n.guid FROM cards c JOIN notes n ON c.nid=n.id ORDER BY c.id LIMIT 50001');
+  const columns=new Set(rows(db,'PRAGMA table_info(cards)').map(r=>r[1]));
+  const scheduleFields=['id','type','queue','due','ivl','factor','reps','lapses','left','odue','odid','data'];
+  const hasSchedule=importSchedule&&scheduleFields.every(k=>columns.has(k))&&rows(db,'PRAGMA table_info(col)').some(r=>r[1]==='crt');
+  const crt=hasSchedule?rows(db,'SELECT crt FROM col LIMIT 1')[0]?.[0]:null;
+  const histories=new Map();
+  if(hasSchedule&&tables.has('revlog')){
+    const historyStmt=db.prepare('SELECT cid,id,ease,ivl,lastIvl,factor,time,type FROM revlog ORDER BY cid,id');
+    try{while(historyStmt.step()){
+      const [cid,...entry]=historyStmt.get();
+      if(![cid,...entry].every(Number.isSafeInteger)||entry[0]<0||entry[0]>8640000000000000)throw Error('Anki評価履歴が不正です');
+      if(!histories.has(cid))histories.set(cid,[]);
+      histories.get(cid).push(entry);
+      if(histories.get(cid).length>5000)throw Error('カード1枚の復習履歴が5000件を超えています。履歴なしで再エクスポートしてください');
+    }}finally{historyStmt.free()}
+  }
+  const stmt = db.prepare('SELECT c.ord,c.did,c.odid,n.mid,n.flds,n.tags,n.guid'+(hasSchedule?','+scheduleFields.map(k=>'c.'+k).join(','):'')+' FROM cards c JOIN notes n ON c.nid=n.id ORDER BY c.id LIMIT 50001');
   try {
     while(stmt.step()) {
-      const [ord,did,odid,mid,flds,tags,guid] = stmt.get();
+      const [ord,did,odid,mid,flds,tags,guid,...schedule] = stmt.get();
       const model = models.get(mid), deck = decks.get(odid || did);
       const raw = typeof flds==='string'?flds.split('\x1f'):[];
       if (ord!==0 || !model || model.fields!==2 || model.templates!==1 || raw.length!==2 || !deck) {skipped++;continue;}
       const [front,back] = raw.map(simpleField);
       if (!front || !back) {skipped++; continue;}
-      out.push({front,back,tags:String(tags||'').trim(),deck,ankiGuid:String(guid||'')});
+      const card={front,back,tags:String(tags||'').trim(),deck,ankiGuid:String(guid||'')};
+      if(hasSchedule)Object.assign(card,migrateAnki(Object.fromEntries(scheduleFields.map((k,i)=>[k,schedule[i]])),histories.get(schedule[0])||[],crt));
+      out.push(card);
     }
   } finally { stmt.free(); }
   return {cards:out,skipped:Math.max(skipped,count-out.length)};
 }
 
-export async function readArchive(name, bytes, openDB, progress=()=>{}) {
+export async function readArchive(name, bytes, openDB, progress=()=>{}, importSchedule=true) {
   const budget={bytes:0,entries:0};
   const out={cards:[],texts:[],skipped:0,files:0,ignored:0};
   async function visit(name, bytes, depth) {
@@ -136,7 +154,7 @@ export async function readArchive(name, bytes, openDB, progress=()=>{}) {
       else data=entries['collection.anki21'] || entries['collection.anki2'];
       if(!data || text(data.subarray(0,16))!=='SQLite format 3\0') throw Error(name+'：Ankiデータベースがありません');
       const db=await openDB(data);
-      try {const result=packageCards(db);for(const card of result.cards)out.cards.push(card);out.skipped+=result.skipped;out.files++;}
+      try {const result=packageCards(db,importSchedule);for(const card of result.cards)out.cards.push(card);out.skipped+=result.skipped;out.files++;}
       finally {db.close();}
     } else if (/\.zip$/i.test(name)) {
       const files=extract(bytes,n=>{if(hidden(n)||!supported.test(n)||n.endsWith('/'))return false;if(nonImportRecord(n)){out.ignored++;return false}return true},budget);
@@ -151,3 +169,4 @@ export async function readArchive(name, bytes, openDB, progress=()=>{}) {
   if(!out.files) throw Error('対応ファイルがありません');
   return out;
 }
+

@@ -83,3 +83,26 @@ test('progress counts distinct cards per deck, survives reload, and resets sessi
  row('Deck A').click();assert.equal(id(w,'todayProgress').textContent,'1 枚');assert.equal(id(w,'learnedProgress').textContent,'1 / 1');assert.equal(id(w,'sessionProgress').textContent,'0 枚');
  }finally{dom.window.close()}
 });
+
+
+test('Anki reimport updates untouched cards, not previously reviewed cards, and preserves pause',async()=>{
+ const db=new IDBFactory(),dom=await open(db),w=dom.window;
+ try{
+ const make=(id,front,reviews)=>({id,front,back:'A',deck:'Imported',tags:'',due:0,interval:0,reviews,lapses:0});
+ const initial=await w.recallStorage.load();await w.recallStorage.commit(initial.revision,[make('a','Q1',0),make('b','Q2',3)],[]);
+ dom.window.close();const reopened=await open(db),v=reopened.window;
+ try{
+ const history=[[1700000000000,3,4,1,2500,1200,1]],due=Date.now()+86400000;
+ v.recallReadArchive=async()=>({files:1,texts:[],skipped:0,cards:['Q1','Q2','Q3'].map((front,i)=>({front,back:'A',deck:'Imported',tags:'',ankiGuid:String(i),reviews:2,interval:4,lapses:1,due,paused:i===2,anki:{history}}))});
+ Object.defineProperty(id(v,'file'),'files',{configurable:true,value:[{name:'a.apkg',size:1,arrayBuffer:async()=>new ArrayBuffer(1)}]});
+ id(v,'fileImport').click();await wait(()=>!id(v,'fileImport').disabled);
+ const state=await v.recallStorage.load();assert.equal(state.cards.length,3);
+ assert.equal(state.cards.find(c=>c.id==='a').reviews,2);assert.deepEqual(state.cards.find(c=>c.id==='a').anki.history,history);
+ assert.equal(state.cards.find(c=>c.id==='b').reviews,3);assert.equal(state.cards.find(c=>c.id==='b').anki,undefined);
+ assert.equal(state.cards.find(c=>c.front==='Q3').paused,true);
+ assert.match(id(v,'importStatus').textContent,/1 枚未学習カード更新/);
+ id(v,'fileImport').click();await wait(()=>!id(v,'fileImport').disabled);
+ assert.equal((await v.recallStorage.load()).cards.length,3);
+ }finally{reopened.window.close()}
+ }finally{dom.window.close()}
+});
