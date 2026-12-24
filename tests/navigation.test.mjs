@@ -60,3 +60,26 @@ test('study ZIP ignores marked audit records, imports HTML text safely and displ
  assert.match(id(w,'importStatus').textContent,/取り込み失敗/);assert.equal((await w.recallStorage.load()).cards.length,1);
  }finally{dom.window.close()}
 });
+
+test('progress counts distinct cards per deck, survives reload, and resets session counts',async()=>{
+ const db=new IDBFactory();let dom=await open(db),w=dom.window;
+ try{
+ const state=await w.recallStorage.load(),at=Date.now();
+ const mk=(id,deck,revs=0)=>({id,deck,front:'Q'+id,back:'A'+id,tags:'',due:0,interval:0,reviews:revs,lapses:0});
+ await w.recallStorage.commit(state.revision,[mk('a','Deck A'),{...mk('b','Deck B',1),lastReviewAt:at,due:at+86400000}],[]);
+ dom.window.close();dom=await open(db);w=dom.window;
+ const row=name=>[...w.document.querySelectorAll('.deck-row')].find(r=>r.querySelector('.deck-name')?.textContent.startsWith(name));
+ assert.match(row('Deck A').textContent,/学習済み 0 \/ 1 枚 · 今日 0 枚/);
+ assert.match(row('Deck B').textContent,/学習済み 1 \/ 1 枚 · 今日 1 枚/);
+ row('Deck A').click();assert.equal(id(w,'remainingProgress').textContent,'1 枚');
+ // Force a card to remain due to exercise repeat counting deterministically.
+ w.recallSchedule=(_,rating,now)=>({due:now.toISOString()});
+ for(let i=0;i<2;i++){id(w,'face').click();click(w,'#ratings .good');await wait(()=>!id(w,'app').inert);
+ assert.equal(id(w,'learnedProgress').textContent,'1 / 1');
+ assert.equal(id(w,'todayProgress').textContent,'1 枚');assert.equal(id(w,'sessionProgress').textContent,'1 枚');}
+ const saved=(await w.recallStorage.load()).cards.find(c=>c.id==='a');assert.equal(saved.reviews,2);assert.ok(saved.lastReviewAt>0);
+ click(w,'[data-tab=decks]');row('Deck B').click();assert.equal(id(w,'sessionProgress').textContent,'0 枚');assert.equal(id(w,'remainingProgress').textContent,'0 枚');
+ dom.window.close();dom=await open(db);w=dom.window;
+ row('Deck A').click();assert.equal(id(w,'todayProgress').textContent,'1 枚');assert.equal(id(w,'learnedProgress').textContent,'1 / 1');assert.equal(id(w,'sessionProgress').textContent,'0 枚');
+ }finally{dom.window.close()}
+});
