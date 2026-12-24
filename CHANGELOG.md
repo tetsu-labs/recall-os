@@ -26,3 +26,8 @@
 - HTML-enabled Anki TSV fields are converted to safe plain text (line breaks and basic entities); unsupported media/complex fields are counted as skipped.
 - Import progress, failure and completion counts now appear directly beside the import controls. Re-import continues to skip duplicates.
 - Added regression coverage for mixed study ZIPs, non-backup JSON rejection and transactional re-import.
+
+## v0.11.1
+- Added merge-only JSON safe restore and local-only exact restore, a transactional pre-restore snapshot, and persistent post-restore sync pause with explicit resume.
+- Explicit deletion intent is saved atomically with a local deletion; missing cards without intent are recovered from the remote collection.
+- Added synthetic two-device, offline review, lost-response retry, restore, restart, stale revision and deletion intent regression coverage. Existing IndexedDB and Supabase schemas preserved.

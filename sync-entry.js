@@ -19,7 +19,11 @@ async function rpc(client,name,params){
  return data;
 }
 async function synchronize(client,cards,meta,policy,validate,stillCurrent){
- let cursor=meta.cursor,rows=[];
+ const intents=new Set(meta.pendingDeletes||[]),ids=new Set(cards.map(c=>c.id));
+ // Old metadata might contain local gaps from earlier restores. Pull the
+ // full collection when gaps lack explicit deletion intent.
+ const missing=meta.baseline.some(([id,,hash])=>hash!==null&&!ids.has(id)&&!intents.has(id));
+ let cursor=missing?0:meta.cursor,rows=[];
  for(let i=0;i<500;i++){
   const page=await rpc(client,'recall_sync_pull',{p_after:cursor,p_user:meta.user});
   if(!page.length)break;
@@ -27,7 +31,7 @@ async function synchronize(client,cards,meta,policy,validate,stillCurrent){
   if(page.length<250)break;
   if(i===499)throw Error('同期対象が多すぎます');
  }
- const plan=await planSync(cards,meta.baseline,rows,policy);
+ const plan=await planSync(cards,meta.baseline,rows,policy,[...intents]);
  if(plan.conflicts.length&&policy==='stop')return {conflicts:plan.conflicts.length};
  if(!stillCurrent())throw Error('端末側の変更を検出しました。再同期します');
  let batch=[],size=0;
@@ -44,6 +48,6 @@ async function synchronize(client,cards,meta,policy,validate,stillCurrent){
   batch.push(row);size+=bytes;
  }
  await flush();
- return {upserts:plan.upserts,deletes:plan.deletes,uploaded:plan.pushes.length,meta:{...meta,cursor,baseline:plan.baseline,lastSyncAt:Date.now()}};
+ return {upserts:plan.upserts,deletes:plan.deletes,uploaded:plan.pushes.length,meta:{...meta,cursor,baseline:plan.baseline,pendingDeletes:[],lastSyncAt:Date.now()}};
 }
 globalThis.recallCloud={config,client,synchronize};
