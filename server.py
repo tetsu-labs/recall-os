@@ -39,7 +39,7 @@ class Handler(BaseHTTPRequestHandler):
             page = page.replace("</script></html>", "</script><script>window.recallBridgeToken=" + json.dumps(TOKEN) + ";</script></html>")
             return self.send_data(200, page.encode(), "text/html; charset=utf-8")
         assets = {"/storage.js": "text/javascript", "/scheduler.js": "text/javascript",
-                  "/archive.js": "text/javascript", "/sql-wasm.js": "text/javascript",
+                  "/archive.js": "text/javascript", "/sync.js": "text/javascript", "/sql-wasm.js": "text/javascript",
                   "/sql-wasm.wasm": "application/wasm", "/manifest.webmanifest": "application/manifest+json",
                   "/icon.svg": "image/svg+xml", "/sw.js": "text/javascript"}
         if self.path in assets:
