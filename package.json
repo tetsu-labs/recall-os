@@ -1,20 +1,22 @@
 {
   "name": "recall-os",
   "private": true,
-  "version": "0.9.2",
+  "version": "0.10.0",
   "scripts": {
-    "build": "esbuild scheduler-entry.js --bundle --platform=browser --format=iife --outfile=scheduler.js && esbuild archive-entry.js --bundle --platform=browser --format=iife --outfile=archive.js && node -e \"for(const f of ['sql-wasm.js','sql-wasm.wasm'])require('node:fs').copyFileSync('node_modules/sql.js/dist/'+f,f)\"",
+    "build": "esbuild scheduler-entry.js --bundle --platform=browser --format=iife --outfile=scheduler.js && esbuild archive-entry.js --bundle --platform=browser --format=iife --outfile=archive.js && node -e \"for(const f of ['sql-wasm.js','sql-wasm.wasm'])require('node:fs').copyFileSync('node_modules/sql.js/dist/'+f,f)\" && esbuild sync-entry.js --bundle --platform=browser --format=iife --minify --outfile=sync.js",
     "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
     "fflate": "0.8.2",
     "fzstd": "0.1.1",
     "sql.js": "1.13.0",
-    "ts-fsrs": "5.2.3"
+    "ts-fsrs": "5.2.3",
+    "@supabase/supabase-js": "2.121.0"
   },
   "devDependencies": {
     "esbuild": "0.25.12",
     "fake-indexeddb": "6.2.4",
-    "jsdom": "31.3.0"
+    "jsdom": "31.3.0",
+    "@electric-sql/pglite": "0.6.4"
   }
 }
